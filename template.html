@@ -26,9 +26,10 @@ small{color:#555}
 <div id="map"></div>
 <div id="panel">
 <input id="q" placeholder="Otsi koodi või nime (nt 1322, Vabaduse)" autocomplete="off">
-<label><input type="checkbox" id="all"> näita ka Harjumaa peatusi</label>
+<label><input type="checkbox" id="all"> näita ka Harjumaa peatusi</label><br>
+<label><input type="checkbox" id="brd"> ainult peatused, mille tabloo näitab andmeid</label>
 <div id="res"></div>
-<div style="margin:4px 0"><span class="ln bus">buss</span><span class="ln trol">troll</span><span class="ln tram">tramm</span><span class="ln none">liine pole</span></div>
+<div style="margin:4px 0"><span class="ln bus">buss</span><span class="ln trol">troll</span><span class="ln tram">tramm</span><span class="ln none">liine pole</span><br><small>suur täpp = tabloo näitab väljumisi, väike = tabloo jääb tühjaks</small></div>
 <small id="info"></small>
 </div>
 <script>
@@ -48,23 +49,23 @@ function popup(s){
   const lines = s.l.length ? s.l.map(([m,n]) => `<span class="ln ${m}" title="${MODE[m]}">${esc(n)}</span>`).join("") : "<i>liine pole andmetes</i>";
   return `<b>${esc(s.n)}</b><br>Kood (stopId): <span class="code">${s.c}</span><br>
   <small>${esc(s.s)}${s.s && s.a ? ", " : ""}${esc(s.a)}<br>sisemine ID: ${esc(s.id)}</small><br>${lines}<br>
-  <a href="${BOARD}${s.c}" target="_blank" rel="noopener">Ava infotabloo &rarr;</a>`;
+  ${s.b ? `<a href="${BOARD}${s.c}" target="_blank" rel="noopener">Ava infotabloo &rarr;</a>` : `<small>Tabloo jääb selle koodiga tühjaks (server ei saada andmeid). <a href="${BOARD}${s.c}" target="_blank" rel="noopener">ava ikkagi</a></small>`}`;
 }
 
 const markers = new Map();
 const layer = L.layerGroup().addTo(map);
 for (const s of STOPS) {
-  const m = L.circleMarker([s.la, s.lo], {radius:6, weight:1.5, color:"#000", fillColor:color(s), fillOpacity:.9})
+  const m = L.circleMarker([s.la, s.lo], s.b ? {radius:7, weight:2, color:"#000", fillColor:color(s), fillOpacity:.95} : {radius:4, weight:1, color:"#666", fillColor:color(s), fillOpacity:.5})
     .bindPopup(() => popup(s))
     .bindTooltip(String(s.c), {permanent:true, direction:"right", offset:[6,0], className:"lbl"});
   m.stop = s;
   markers.set(s.c, m);
 }
 function refresh(){
-  const all = document.getElementById("all").checked, z = map.getZoom(), b = map.getBounds().pad(0.2);
+  const all = document.getElementById("all").checked, brd = document.getElementById("brd").checked, z = map.getZoom(), b = map.getBounds().pad(0.2);
   let n = 0;
   for (const m of markers.values()) {
-    const vis = all || inCity(m.stop);
+    const vis = (all || inCity(m.stop)) && (!brd || m.stop.b);
     if (vis) n++;
     const want = vis && (z < 12 || b.contains(m.getLatLng()));
     if (want && !layer.hasLayer(m)) layer.addLayer(m);
@@ -74,10 +75,11 @@ function refresh(){
   document.getElementById("info").textContent = `${n} peatust · andmed ${UPDATED} · suumi lähemale koodide nägemiseks`;
 }
 map.on("moveend zoomend", refresh);
-document.getElementById("all").onchange = () => { refresh(); search(); };
+document.getElementById("all").onchange = document.getElementById("brd").onchange = () => { refresh(); search(); };
 
 function focus(s){
   if (!document.getElementById("all").checked && !inCity(s)) { document.getElementById("all").checked = true; }
+  if (!s.b) document.getElementById("brd").checked = false;
   map.setView([s.la, s.lo], 17, {animate:false});
   refresh();
   markers.get(s.c).openPopup();
@@ -89,11 +91,12 @@ function search(){
   res.innerHTML = "";
   if (!q) return;
   const all = document.getElementById("all").checked;
-  const hits = STOPS.filter(s => (all || inCity(s)) && (String(s.c).startsWith(q) || norm(s.n).includes(q)))
+  const brd = document.getElementById("brd").checked;
+  const hits = STOPS.filter(s => (all || inCity(s)) && (!brd || s.b) && (String(s.c).startsWith(q) || norm(s.n).includes(q)))
     .sort((a,b) => (String(b.c)===q) - (String(a.c)===q) || a.n.localeCompare(b.n) || a.c - b.c).slice(0, 60);
   for (const s of hits) {
     const d = document.createElement("div");
-    d.innerHTML = `<span class="code">${s.c}</span> ${esc(s.n)} <small>${s.l.slice(0,6).map(x=>x[1]).join(", ")}</small>`;
+    d.innerHTML = `<span class="code">${s.c}</span>${s.b ? "" : "<small>(tühi)</small>"} ${esc(s.n)} <small>${s.l.slice(0,6).map(x=>x[1]).join(", ")}</small>`;
     d.onclick = () => focus(s);
     res.appendChild(d);
   }

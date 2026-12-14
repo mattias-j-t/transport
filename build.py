@@ -26,6 +26,8 @@ for r in rows("routes.txt"):
     for sid in r[13].split(","):
         serving[sid].add((cur["mode"], cur["num"], cur["auth"]))
 
+import os
+boards = set(json.load(open("boards.json"))) if os.path.exists("boards.json") else set()
 out = []
 for d in stops:
     if not d["siri"]:
@@ -37,9 +39,9 @@ for d in stops:
         "la": round(int(d["lat"]) / 1e5, 5), "lo": round(int(d["lng"]) / 1e5, 5),
         "s": d["street"] if d["street"] != "0" else "",
         "a": d["area"] if d["area"] != "0" else "",
-        "l": [[m, n] for m, n, _ in lines], "t": tallinn,
+        "l": [[m, n] for m, n, _ in lines], "t": tallinn, "b": int(d["siri"]) in boards,
     })
-print(len(out), "stops with code;", sum(o["t"] for o in out), "served by Tallinn city lines;",
+print(sum(o["b"] for o in out), "with board data;", len(out), "stops with code;", sum(o["t"] for o in out), "served by Tallinn city lines;",
       sum(1 for o in out if not o["l"]), "with no lines")
 
 

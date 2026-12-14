@@ -14,6 +14,10 @@ Map: https://mattias-j-t.github.io/transport/ (append `#1322` to open a specific
 
 By default the map shows stops in Tallinn and stops served by Tallinn city lines. The checkbox adds the rest of Harju county.
 
+## Which boards show data
+
+Only stops with a physical info board get departures from the board server; for other codes the page stays blank (the server sends only heartbeats). `boards.json` lists the codes that returned data in a scan on 2026-12-14, made with `scan_boards.py`. On the map those stops are drawn larger, and a checkbox hides the rest.
+
 ## Build
 
 ```
@@ -21,4 +25,4 @@ curl -O https://transport.tallinn.ee/data/stops.txt -O https://transport.tallinn
 python3 build.py
 ```
 
-`build.py` reads both files and writes `index.html` from `template.html`. A GitHub Actions workflow does this weekly and commits the result if the data changed.
+`build.py` reads both files and writes `index.html` from `template.html`. A GitHub Actions workflow downloads the stop data and rebuilds weekly and commits the result if the data changed.
